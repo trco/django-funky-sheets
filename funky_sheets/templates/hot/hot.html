@@ -32,9 +32,6 @@
   var primaryKeys = new Array();
   var data  = new Array();
 
-  // Variables supporting "Django Select widget" / "Handsontable dropdown" logic
-  var temp = [];
-
   // Iterate through the forms of the formset
   {% for form in formset %}
 
@@ -73,36 +70,21 @@
 
       /* Select widget */
 
-      // TODO: Add comments
       {% elif field|widget_type == "Select" %}
 
         var choiceValues = [];
         var choiceStrings = [];
 
-        var cellWidgetChoiceValues = [];
-        var cellWidgetChoiceStrings = [];
-
-        {% if forloop.parentloop.counter == 1 %}
-          colHeaders.push("{{ field.label }}");
-
-          if (temp.length === 0) {
-            temp.push("{{ field.field.widget.input_type }}");
-          }
-
-          {% for choice in field.field.choices %}
-            cellWidgetChoiceValues.push("{{ choice.0 }}");
-            cellWidgetChoiceStrings.push("{{ choice.1 }}");
-          {% endfor %}
-
-          temp.push([cellWidgetChoiceValues, cellWidgetChoiceStrings]);
-          fieldTypes.push(temp);
-
-        {% endif %}
-
         {% for choice in field.field.choices %}
           choiceValues.push("{{ choice.0 }}");
           choiceStrings.push("{{ choice.1 }}");
         {% endfor %}
+
+        {% if forloop.parentloop.counter == 1 %}
+          colHeaders.push("{{ field.label }}");
+          // Keep the choices with their column, regardless of its position.
+          fieldTypes.push(["{{ field.field.widget.input_type }}", choiceValues, choiceStrings]);
+        {% endif %}
 
         {% if field.value %}
           // Get index of selected choice in choiceValues
@@ -250,11 +232,9 @@
 
     switch(fieldType[0]) {
       case "select": // select field
-        // TODO: Add comments
-        // Get index of selected choice in choiceStrings
-        var index = fieldType[j][1].indexOf(value);
-        // Get value at index in choiceValues
-        value = fieldType[j][0][index];
+        // Map the displayed label back to this column's submitted value.
+        var index = fieldType[2].indexOf(value);
+        value = fieldType[1][index];
 
         fieldString = "<select id='id_" + fieldName
                       + "' name='" + fieldName
@@ -304,7 +284,7 @@
   Handsontable.renderers.registerRenderer("cleanHtmlRenderer", cleanHtmlRenderer);
 
   // 3.4. Construct Handsontable columns based on fieldTypes
-  var cellWidget = function(item, index) {
+  var cellWidget = function(item) {
     if (item[0] == "checkbox" || item[0] == "m2m checkbox") {
       return {
         type: "checkbox",
@@ -314,7 +294,7 @@
     } else if (item[0] == "select") {
       return {
         type: "dropdown",
-        source: item[index][1]
+        source: item[2]
       };
     } else if (item[0] == "date") {
       return {
